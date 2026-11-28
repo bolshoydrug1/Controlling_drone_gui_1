@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.14)
+cmake_minimum_required(VERSION 3.21)
 
 project(joystick_CTRL LANGUAGES CXX)
 
@@ -11,19 +11,24 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 find_package(QT NAMES Qt6 Qt5 REQUIRED COMPONENTS Core)
 find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Core)
 
-# 🔍 Поиск SDL2 через pkg-config
-find_package(PkgConfig REQUIRED)
-pkg_check_modules(SDL2 REQUIRED sdl2)
+# 🔍 SDL2 без pkg-config (модуль уже подключён из корневого CMakeLists.txt,
+# повторный include безопасен — стоит include_guard)
+if(NOT TARGET SDL2::Local)
+    include(${CMAKE_SOURCE_DIR}/cmake/SDL2Local.cmake)
+endif()
 
-add_library(joystick_CTRL SHARED
+# Статическая библиотека: на Windows не нужно экспортировать символы из DLL
+# и не нужно тащить в поставку ещё один .dll
+add_library(joystick_CTRL STATIC
   joystick_CTRL_global.h
   joystick_ctrl.cpp
   joystick_ctrl.h
 )
 
-target_link_libraries(joystick_CTRL PRIVATE
+target_link_libraries(joystick_CTRL PUBLIC
     Qt${QT_VERSION_MAJOR}::Core
-    ${SDL2_LIBRARIES}
+PRIVATE
+    SDL2::Local
 )
 
 target_compile_definitions(joystick_CTRL PRIVATE JOYSTICK_CTRL_LIBRARY)

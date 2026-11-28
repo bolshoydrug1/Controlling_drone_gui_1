@@ -5,6 +5,12 @@ build/
 build-*/
 cmake-build-*/
 
+# SDL2 скачивается скриптом scripts/fetch_sdl2.ps1 — в репозиторий не кладём
+third_party/
+
+# Готовая к запуску сборка (cmake --install ... --prefix dist)
+dist/
+
 # Временные файлы Qt Creator
 *.user
 *.pro.user
