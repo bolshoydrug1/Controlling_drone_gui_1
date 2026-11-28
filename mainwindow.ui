@@ -166,6 +166,20 @@
         <property name="title">
          <string>Видео</string>
         </property>
+        <layout class="QVBoxLayout" name="gb_video_layout">
+         <property name="leftMargin">
+          <number>4</number>
+         </property>
+         <property name="topMargin">
+          <number>4</number>
+         </property>
+         <property name="rightMargin">
+          <number>4</number>
+         </property>
+         <property name="bottomMargin">
+          <number>4</number>
+         </property>
+        </layout>
        </widget>
       </item>
       <item>

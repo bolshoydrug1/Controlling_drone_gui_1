@@ -4,6 +4,9 @@
 #include <QJsonDocument>
 #include <QSerialPortInfo>
 #include <QTime>
+#include <QVideoWidget>
+#include <QVBoxLayout>
+#include <QCameraDevice>
 #include "f_select_ctrl.h"
 
 namespace {
@@ -38,6 +41,48 @@ MainWindow::MainWindow(QWidget *parent)
     connect(m_joystick, &JoystickController::commandReady,
             this, &MainWindow::onCommandReady);
 
+    // ---------------------------------------------------------------------
+    // Видео
+    // ---------------------------------------------------------------------
+    m_videoController = new VideoController(this);
+
+    m_videoWidget = new QVideoWidget(ui->gb_video);
+    ui->gb_video->layout()->addWidget(m_videoWidget);
+
+    m_videoController->setVideoSink(m_videoWidget->videoSink());
+
+    connect(m_videoController, &VideoController::started, this, [this] {
+        const QString name = m_videoController->currentDeviceName();
+        setVideoStatus(name);
+        logMessage(tr("✅ Видеопоток запущен: %1").arg(name));
+        if (m_selectVideo)
+            m_selectVideo->appendLog(tr("✅ Подключено: %1").arg(name));
+    });
+    connect(m_videoController, &VideoController::stopped, this, [this] {
+        setVideoStatus(tr("Не выбран"));
+        logMessage(tr("⏹ Видеопоток остановлен"));
+    });
+    connect(m_videoController, &VideoController::errorOccurred, this,
+            [this](const QString &message) {
+                setVideoStatus(tr("Ошибка"));
+                logMessage(tr("❌ Видео: %1").arg(message));
+                if (m_selectVideo)
+                    m_selectVideo->appendLog(tr("❌ %1").arg(message));
+            });
+    connect(m_videoController, &VideoController::devicesChanged, this, [this] {
+        if (m_selectVideo)
+            m_selectVideo->refreshDevices();
+    });
+    connect(m_videoController, &VideoController::deviceLost, this,
+            [this](const QString &name) {
+                setVideoStatus(tr("Не выбран"));
+                logMessage(tr("🔌 Видеоустройство отключено: %1").arg(name));
+                if (m_selectVideo)
+                    m_selectVideo->appendLog(tr("🔌 Отключено: %1").arg(name));
+            });
+
+    setVideoStatus(tr("Не выбран"));
+
     // При старте ничего не подключаем: пользователь выбирает сам через
     // «Выбор управления». Никаких всплывающих окон.
     setControllerStatus(tr("Не выбран"));
@@ -61,6 +106,10 @@ void MainWindow::logMessage(const QString &text) {
 
 void MainWindow::setControllerStatus(const QString &text) {
     ui->le_controller_status->setText(text);
+}
+
+void MainWindow::setVideoStatus(const QString &text) {
+    ui->le_video_status->setText(text);
 }
 
 void MainWindow::releaseCurrentController() {
@@ -116,6 +165,32 @@ void MainWindow::onControllerSelected(int deviceIndex, const QString &name)
         if (m_selectCtrl)
             m_selectCtrl->appendLog(tr("❌ Не удалось подключить: %1").arg(name));
     }
+}
+
+// ---------------------------------------------------------------------------
+// Выбор видеопотока
+// ---------------------------------------------------------------------------
+
+void MainWindow::on_pb_select_video_clicked()
+{
+    if (!m_selectVideo) {
+        m_selectVideo = new F_select_video(nullptr);
+        m_selectVideo->setAttribute(Qt::WA_DeleteOnClose);  // удалить при закрытии
+        connect(m_selectVideo, &F_select_video::videoDeviceSelected,
+                this, &MainWindow::onVideoDeviceSelected);
+    } else {
+        m_selectVideo->refreshDevices();
+    }
+    m_selectVideo->show();
+    m_selectVideo->raise();
+    m_selectVideo->activateWindow();
+}
+
+void MainWindow::onVideoDeviceSelected(const QByteArray &deviceId, const QString &name)
+{
+    logMessage(tr("… Подключение видеопотока: %1").arg(name));
+    m_videoController->start(deviceId);
+    // результат придёт через started()/errorOccurred()
 }
 
 // ---------------------------------------------------------------------------
