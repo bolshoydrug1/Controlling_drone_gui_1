@@ -269,5 +269,4 @@ void MainWindow::onTelemetryFrame(TelemetryFrame_t frame)
     ui->txt_width->setText(QString::number(frame.width_gps / 1e7, 'f', 7));
     ui->txt_long->setText(QString::number(frame.longitude_gps / 1e7, 'f', 7));
     ui->txt_angle_north->setText(QString::number(frame.angle_from_north));
-    ui->txt_kvadro_error->setText(QString::number(frame.error));
 }
