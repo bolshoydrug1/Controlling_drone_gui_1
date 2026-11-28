@@ -11,24 +11,53 @@ JoystickController::JoystickController(QObject *parent)
 }
 
 JoystickController::~JoystickController() {
-    stop();
+    closeDevice();
+}
 
-    // Корректное завершение SDL2
-    if (m_joystick) {
-        SDL_JoystickClose(m_joystick);
-        m_joystick = nullptr;
+QList<JoystickInfo> JoystickController::availableJoysticks() {
+    QList<JoystickInfo> result;
+
+    // Если подсистема уже поднята (джойстик подключён), не трогаем её состояние
+    const bool alreadyInitialized = SDL_WasInit(SDL_INIT_JOYSTICK) != 0;
+    if (!alreadyInitialized && SDL_InitSubSystem(SDL_INIT_JOYSTICK) < 0) {
+        qWarning() << "❌ Не удалось инициализировать SDL2:" << SDL_GetError();
+        return result;
     }
-    SDL_Quit();
+
+    const int count = SDL_NumJoysticks();
+    for (int i = 0; i < count; ++i) {
+        JoystickInfo info;
+        info.index = i;
+
+        const char *name = SDL_JoystickNameForIndex(i);
+        info.name = name ? QString::fromUtf8(name) : QString("Джойстик %1").arg(i);
+
+        // Открываем на секунду, чтобы узнать число осей и кнопок
+        if (SDL_Joystick *joystick = SDL_JoystickOpen(i)) {
+            info.axes = SDL_JoystickNumAxes(joystick);
+            info.buttons = SDL_JoystickNumButtons(joystick);
+            SDL_JoystickClose(joystick);
+        }
+        result.append(info);
+    }
+
+    if (!alreadyInitialized) {
+        SDL_QuitSubSystem(SDL_INIT_JOYSTICK);
+    }
+    return result;
 }
 
 bool JoystickController::initialize(int deviceIndex) {
+    // Если уже был подключён другой джойстик — аккуратно освобождаем его
+    closeDevice();
+
     m_deviceIndex = deviceIndex;
 
     // Инициализация SDL2 (только подсистема джойстика)
-    if (SDL_Init(SDL_INIT_JOYSTICK) < 0) {
+    if (SDL_InitSubSystem(SDL_INIT_JOYSTICK) < 0) {
         QString error = QString("SDL_Init failed: %1").arg(SDL_GetError());
         emit errorOccurred(error);
-        qDebug() << "❌" << error;
+        qWarning() << "❌" << error;
         return false;
     }
 
@@ -36,15 +65,15 @@ bool JoystickController::initialize(int deviceIndex) {
     int numJoysticks = SDL_NumJoysticks();
     if (numJoysticks == 0) {
         emit errorOccurred("Джойстики не найдены. Подключите устройство.");
-        qDebug() << "❌ Джойстики не найдены";
-        SDL_Quit();
+        qWarning() << "❌ Джойстики не найдены";
+        SDL_QuitSubSystem(SDL_INIT_JOYSTICK);
         return false;
     }
 
-    if (deviceIndex >= numJoysticks) {
+    if (deviceIndex < 0 || deviceIndex >= numJoysticks) {
         emit errorOccurred(QString("Джойстик %1 не найден (доступно: %2)")
                                .arg(deviceIndex).arg(numJoysticks));
-        SDL_Quit();
+        SDL_QuitSubSystem(SDL_INIT_JOYSTICK);
         return false;
     }
 
@@ -53,8 +82,8 @@ bool JoystickController::initialize(int deviceIndex) {
     if (!m_joystick) {
         QString error = QString("SDL_JoystickOpen failed: %1").arg(SDL_GetError());
         emit errorOccurred(error);
-        qDebug() << "❌" << error;
-        SDL_Quit();
+        qWarning() << "❌" << error;
+        SDL_QuitSubSystem(SDL_INIT_JOYSTICK);
         return false;
     }
 
@@ -67,12 +96,31 @@ bool JoystickController::initialize(int deviceIndex) {
     qDebug() << "   Оси:" << axes << "| Кнопки:" << buttons;
 
     // Инициализация кэша состояния
-    m_axes.resize(axes, 0);
-    m_buttons.resize(buttons, 0);
+    m_axes.assign(static_cast<size_t>(axes), 0);
+    m_buttons.assign(static_cast<size_t>(buttons), 0);
     m_isConnected = true;
 
     emit connected(name);
     return true;
+}
+
+void JoystickController::closeDevice() {
+    stop();
+
+    if (m_joystick) {
+        SDL_JoystickClose(m_joystick);
+        m_joystick = nullptr;
+        qDebug() << "🔌 Джойстик закрыт";
+    }
+
+    if (SDL_WasInit(SDL_INIT_JOYSTICK)) {
+        SDL_QuitSubSystem(SDL_INIT_JOYSTICK);
+    }
+
+    m_axes.clear();
+    m_buttons.clear();
+    m_isConnected = false;
+    m_deviceIndex = 0;
 }
 
 void JoystickController::start(int pollIntervalMs) {
@@ -123,7 +171,7 @@ void JoystickController::pollJoystick() {
         m_isConnected = false;
         emit disconnected();
         stop();
-        qDebug() << "🔌 Джойстик отключён";
+        qWarning() << "🔌 Джойстик отключён";
         return;
     }
 

@@ -3,8 +3,8 @@
 #include <QMessageBox>
 #include <QJsonDocument>
 #include <QSerialPortInfo>
+#include <QTime>
 #include "f_select_ctrl.h"
-//#include "ui_f_select_ctrl.h"
 
 namespace {
 const QStringList kBaudRates = {"9600", "19200", "38400", "57600", "115200"};
@@ -38,15 +38,11 @@ MainWindow::MainWindow(QWidget *parent)
     connect(m_joystick, &JoystickController::commandReady,
             this, &MainWindow::onCommandReady);
 
-    // Инициализация джойстика
-    if (!m_joystick->initialize(0)) {
-        QMessageBox::warning(this, "Внимание",
-                             "Джойстик не найден. Подключите устройство и перезапустите приложение.");
-        ui->txt_status_bar->append("Джойстик не найден. Подключите устройство и перезапустите приложение");
-    } else {
-        m_joystick->start(20); // Опрос 50 раз в секунду
-        ui->txt_status_bar->append("🎮 Джойстик готов");
-    }
+    // При старте ничего не подключаем: пользователь выбирает сам через
+    // «Выбор управления». Никаких всплывающих окон.
+    setControllerStatus(tr("Не выбран"));
+    logMessage(tr("Управляющий элемент не выбран. Нажмите «Выбор управления», "
+                  "чтобы выбрать джойстик или клавиатуру."));
 }
 
 MainWindow::~MainWindow() {
@@ -54,18 +50,100 @@ MainWindow::~MainWindow() {
     delete ui;
 }
 
+// ---------------------------------------------------------------------------
+// Вспомогательное
+// ---------------------------------------------------------------------------
+
+void MainWindow::logMessage(const QString &text) {
+    ui->txt_status_bar->append(
+        QString("%1  %2").arg(QTime::currentTime().toString("hh:mm:ss"), text));
+}
+
+void MainWindow::setControllerStatus(const QString &text) {
+    ui->le_controller_status->setText(text);
+}
+
+void MainWindow::releaseCurrentController() {
+    if (m_joystick->isConnected()) {
+        logMessage(tr("🔌 Отключён предыдущий контроллер: %1").arg(m_joystick->deviceName()));
+        m_joystick->closeDevice();
+    }
+    m_controlSource = ControlSource::None;
+}
+
+// ---------------------------------------------------------------------------
+// Выбор управления
+// ---------------------------------------------------------------------------
+
+void MainWindow::on_pb_select_ctrl_clicked()
+{
+    if (!m_selectCtrl) {
+        m_selectCtrl = new F_select_ctrl(nullptr);
+        m_selectCtrl->setAttribute(Qt::WA_DeleteOnClose);  // удалить при закрытии
+        connect(m_selectCtrl, &F_select_ctrl::controllerSelected,
+                this, &MainWindow::onControllerSelected);
+    } else {
+        // окно уже открыто — обновляем список (могли подключить джойстик)
+        m_selectCtrl->refreshDevices();
+    }
+    m_selectCtrl->show();
+    m_selectCtrl->raise();
+    m_selectCtrl->activateWindow();
+}
+
+void MainWindow::onControllerSelected(int deviceIndex, const QString &name)
+{
+    releaseCurrentController();
+
+    // deviceIndex == -1 — выбрана клавиатура
+    if (deviceIndex < 0) {
+        m_controlSource = ControlSource::Keyboard;
+        setControllerStatus(tr("Клавиатура"));
+        logMessage(tr("✅ Управление переключено на клавиатуру"));
+        if (m_selectCtrl)
+            m_selectCtrl->appendLog(tr("✅ Клавиатура подключена"));
+        return;
+    }
+
+    if (m_joystick->initialize(deviceIndex)) {
+        m_joystick->start(20);  // опрос 50 раз в секунду
+        // статус и запись в журнал делает onJoystickConnected()
+    } else {
+        // причину уже записал onJoystickError()
+        m_controlSource = ControlSource::None;
+        setControllerStatus(tr("Не выбран"));
+        logMessage(tr("❌ Не удалось подключить джойстик: %1").arg(name));
+        if (m_selectCtrl)
+            m_selectCtrl->appendLog(tr("❌ Не удалось подключить: %1").arg(name));
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Сигналы джойстика
+// ---------------------------------------------------------------------------
+
 void MainWindow::onJoystickConnected(const QString &name) {
+    m_controlSource = ControlSource::Joystick;
+    setControllerStatus(name);
+    logMessage(tr("✅ Джойстик подключён: %1").arg(name));
+    if (m_selectCtrl)
+        m_selectCtrl->appendLog(tr("✅ Успешно подключено: %1").arg(name));
     ui->statusbar->showMessage("✅ Подключён: " + name, 5000);
-    ui->txt_status_bar->append("✅ Подключён: " + name);
 }
 
 void MainWindow::onJoystickDisconnected() {
+    m_controlSource = ControlSource::None;
+    setControllerStatus(tr("Не выбран"));
+    logMessage(tr("🔌 Джойстик отключён"));
+    if (m_selectCtrl)
+        m_selectCtrl->appendLog(tr("🔌 Джойстик отключён"));
     ui->statusbar->showMessage("🔌 Джойстик отключён", 3000);
-    QMessageBox::information(this, "Информация", "Джойстик был отключён");
 }
 
 void MainWindow::onJoystickError(const QString &message) {
-    QMessageBox::critical(this, "Ошибка джойстика", message);
+    logMessage(tr("❌ Ошибка джойстика: %1").arg(message));
+    if (m_selectCtrl)
+        m_selectCtrl->appendLog(tr("❌ %1").arg(message));
 }
 
 void MainWindow::onAxisChanged(int axis, int value) {
@@ -93,12 +171,9 @@ void MainWindow::onCommandReady(const QString &commandType, const QVariantMap &d
     qDebug() << "📤 Команда:" << commandType << doc.toJson();
 }
 
-void MainWindow::on_pb_select_ctrl_clicked()
-{
-    F_select_ctrl* select_ctrl = new F_select_ctrl(nullptr);
-    select_ctrl->setAttribute(Qt::WA_DeleteOnClose);  // Удалить только при закрытии
-    select_ctrl->show();
-}
+// ---------------------------------------------------------------------------
+// Телеметрия (COM)
+// ---------------------------------------------------------------------------
 
 void MainWindow::populateComPorts()
 {
@@ -186,6 +261,7 @@ void MainWindow::onTelemetryError(const QString &message)
 
 void MainWindow::onTelemetryFrame(TelemetryFrame_t frame)
 {
+    ui->txt_hight_RF->setText(QString::number(frame.height_agl_m * 100.0, 'f', 1));
     ui->txt_temperature->setText(QString::number(frame.temperature_c, 'f', 1));
     ui->txt_pressure->setText(QString::number(frame.pressure_mmhg, 'f', 1));
     ui->txt_altitude->setText(QString::number(frame.altitude_m, 'f', 1));
@@ -193,5 +269,5 @@ void MainWindow::onTelemetryFrame(TelemetryFrame_t frame)
     ui->txt_width->setText(QString::number(frame.width_gps / 1e7, 'f', 7));
     ui->txt_long->setText(QString::number(frame.longitude_gps / 1e7, 'f', 7));
     ui->txt_angle_north->setText(QString::number(frame.angle_from_north));
+    ui->txt_kvadro_error->setText(QString::number(frame.error));
 }
-

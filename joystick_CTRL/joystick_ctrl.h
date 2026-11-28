@@ -1,7 +1,9 @@
 #ifndef JOYSTICK_CTRL_H
 #define JOYSTICK_CTRL_H
 
+#include <QList>
 #include <QObject>
+#include <QString>
 #include <QTimer>
 #include <QVariantMap>
 #include <vector>
@@ -9,6 +11,16 @@
 // Предварительные объявления SDL2 (чтобы не тянуть весь заголовок в .h)
 struct _SDL_Joystick;
 typedef struct _SDL_Joystick SDL_Joystick;
+
+/**
+ * @brief Описание найденного устройства ввода (джойстика).
+ */
+struct JoystickInfo {
+    int index = -1;   ///< индекс, который передаётся в initialize()
+    QString name;     ///< имя устройства
+    int axes = 0;     ///< количество осей
+    int buttons = 0;  ///< количество кнопок
+};
 
 /**
  * @brief Контроллер джойстика на базе SDL2
@@ -20,13 +32,23 @@ class JoystickController : public QObject {
 
 public:
     explicit JoystickController(QObject *parent = nullptr);
-    ~JoystickController();
+    ~JoystickController() override;
+
+    /**
+     * @brief Список всех джойстиков, которые сейчас видит система.
+     *
+     * Ничего не подключает и не ломает уже открытое устройство:
+     * если подсистема SDL2 ещё не поднята — поднимает её на время опроса.
+     */
+    static QList<JoystickInfo> availableJoysticks();
 
     // Управление
     bool initialize(int deviceIndex = 0);
+    void closeDevice();          ///< закрыть джойстик и освободить SDL2
     void start(int pollIntervalMs = 20); // 50 FPS опрос
     void stop();
     bool isConnected() const { return m_isConnected; }
+    int deviceIndex() const { return m_deviceIndex; }
 
     // Информация об устройстве
     QString deviceName() const;

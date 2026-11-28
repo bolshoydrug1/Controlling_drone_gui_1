@@ -2,10 +2,10 @@
 #define MAINWINDOW_H
 
 #include <QMainWindow>
+#include <QPointer>
 #include <QThread>
 #include "joystick_CTRL/joystick_ctrl.h"
 #include "f_select_ctrl.h"
-#include "ui_f_select_ctrl.h"
 #include "telemetry_receiver.h"
 
 QT_BEGIN_NAMESPACE
@@ -31,6 +31,7 @@ private slots:
     void onCommandReady(const QString &commandType, const QVariantMap &data);
 
     void on_pb_select_ctrl_clicked();
+    void onControllerSelected(int deviceIndex, const QString &name);
 
     void on_pb_refresh_com_clicked();
     void on_pb_connect_com_clicked();
@@ -41,13 +42,21 @@ private slots:
     void onTelemetryError(const QString &message);
 
 private:
+    /// Чем сейчас управляют: ничего, клавиатура или джойстик.
+    enum class ControlSource { None, Keyboard, Joystick };
+
     void populateComPorts();
     void startTelemetryReceiver(const QString &portName, qint32 baudRate);
     void stopTelemetryReceiver();
 
+    void logMessage(const QString &text);
+    void setControllerStatus(const QString &text);
+    void releaseCurrentController();
+
     Ui::MainWindow *ui;
-    Ui::F_select_ctrl* select_ctrl;
-    JoystickController *m_joystick;
+    JoystickController *m_joystick = nullptr;
+    QPointer<F_select_ctrl> m_selectCtrl;   ///< окно выбора управления (может быть nullptr)
+    ControlSource m_controlSource = ControlSource::None;
 
     QThread *m_telemetryThread = nullptr;
     TelemetryReceiver *m_telemetryReceiver = nullptr;

@@ -7,11 +7,11 @@
     <x>0</x>
     <y>0</y>
     <width>485</width>
-    <height>332</height>
+    <height>386</height>
    </rect>
   </property>
   <property name="windowTitle">
-   <string>Form</string>
+   <string>Выбор управления</string>
   </property>
   <layout class="QVBoxLayout" name="verticalLayout_2">
    <item>
@@ -21,18 +21,35 @@
      </property>
      <layout class="QVBoxLayout" name="verticalLayout">
       <item>
+       <widget class="QLabel" name="label_devices">
+        <property name="text">
+         <string>Доступные управляющие элементы:</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QListWidget" name="lw_controllers">
+        <property name="selectionMode">
+         <enum>QAbstractItemView::SingleSelection</enum>
+        </property>
+       </widget>
+      </item>
+      <item>
        <layout class="QHBoxLayout" name="horizontalLayout">
         <item>
-         <widget class="QPushButton" name="pb_keyboard">
+         <widget class="QPushButton" name="pb_refresh">
           <property name="text">
-           <string>Клавиатура</string>
+           <string>⟳ Обновить список</string>
           </property>
          </widget>
         </item>
         <item>
-         <widget class="QPushButton" name="pb_joystick">
+         <widget class="QPushButton" name="pb_connect">
           <property name="text">
-           <string>Джойстик</string>
+           <string>Подключить</string>
+          </property>
+          <property name="default">
+           <bool>true</bool>
           </property>
          </widget>
         </item>
