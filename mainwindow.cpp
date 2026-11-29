@@ -6,8 +6,12 @@
 #include <QTime>
 #include <QVideoWidget>
 #include <QVBoxLayout>
+#include <QHBoxLayout>
+#include <QSlider>
+#include <QLabel>
 #include <QCameraDevice>
 #include "f_select_ctrl.h"
+#include "attitude3dwidget.h"
 
 namespace {
 const QStringList kBaudRates = {"9600", "19200", "38400", "57600", "115200"};
@@ -82,6 +86,46 @@ MainWindow::MainWindow(QWidget *parent)
             });
 
     setVideoStatus(tr("Не выбран"));
+
+    // ---------------------------------------------------------------------
+    // 3D-модель ориентации (пока управляется слайдерами для отладки осей)
+    // ---------------------------------------------------------------------
+    m_attitudeWidget = new Attitude3DWidget(ui->gb_3d_model);
+    m_attitudeWidget->setMinimumSize(140, 140);
+    m_attitudeWidget->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    ui->gb_3d_model->layout()->addWidget(m_attitudeWidget);
+
+    {
+        auto *rollSlider = new QSlider(Qt::Horizontal, ui->gb_3d_model);
+        rollSlider->setRange(-90, 90);
+        auto *pitchSlider = new QSlider(Qt::Horizontal, ui->gb_3d_model);
+        pitchSlider->setRange(-90, 90);
+
+        auto *rollRow = new QHBoxLayout();
+        auto *rollLabel = new QLabel(tr("Крен: 0°"), ui->gb_3d_model);
+        rollRow->addWidget(new QLabel(tr("Крен:"), ui->gb_3d_model));
+        rollRow->addWidget(rollSlider);
+        rollRow->addWidget(rollLabel);
+        ui->gb_3d_model->layout()->addItem(rollRow);
+
+        auto *pitchRow = new QHBoxLayout();
+        auto *pitchLabel = new QLabel(tr("Тангаж: 0°"), ui->gb_3d_model);
+        pitchRow->addWidget(new QLabel(tr("Тангаж:"), ui->gb_3d_model));
+        pitchRow->addWidget(pitchSlider);
+        pitchRow->addWidget(pitchLabel);
+        ui->gb_3d_model->layout()->addItem(pitchRow);
+
+        const auto apply = [this, rollSlider, pitchSlider, rollLabel, pitchLabel]() {
+            const int roll = rollSlider->value();
+            const int pitch = pitchSlider->value();
+            m_attitudeWidget->setAttitude(roll, pitch);
+            rollLabel->setText(tr("Крен: %1°").arg(roll));
+            pitchLabel->setText(tr("Тангаж: %1°").arg(pitch));
+        };
+        connect(rollSlider, &QSlider::valueChanged, this, apply);
+        connect(pitchSlider, &QSlider::valueChanged, this, apply);
+        apply();
+    }
 
     // При старте ничего не подключаем: пользователь выбирает сам через
     // «Выбор управления». Никаких всплывающих окон.

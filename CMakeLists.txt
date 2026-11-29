@@ -10,7 +10,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 find_package(QT NAMES Qt6 Qt5 REQUIRED COMPONENTS Widgets Network)
-find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Widgets Network SerialPort Multimedia MultimediaWidgets)
+find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Widgets Network SerialPort Multimedia MultimediaWidgets OpenGLWidgets)
 
 # 🔍 SDL2 — локально установленная библиотека джойстика.
 # Ищется в third_party/SDL2, либо в -DSDL2_ROOT=..., либо в системе.
@@ -27,6 +27,9 @@ set(PROJECT_SOURCES
         f_select_ctrl.h f_select_ctrl.cpp f_select_ctrl.ui
         f_select_video.h f_select_video.cpp f_select_video.ui
         video_controller.h video_controller.cpp
+        mesh.h mesh.cpp
+        attitude3dwidget.h attitude3dwidget.cpp
+        resources.qrc
         Telemetry_Data.h
         telemetry_receiver.h telemetry_receiver.cpp
 )
@@ -50,6 +53,7 @@ target_link_libraries(Magister_work PRIVATE
     Qt${QT_VERSION_MAJOR}::SerialPort
     Qt${QT_VERSION_MAJOR}::Multimedia
     Qt${QT_VERSION_MAJOR}::MultimediaWidgets
+    Qt${QT_VERSION_MAJOR}::OpenGLWidgets
     SDL2::Local
     joystick_CTRL
 )

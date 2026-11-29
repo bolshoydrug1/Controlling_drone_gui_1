@@ -12,6 +12,7 @@
 #include "telemetry_receiver.h"
 
 class QVideoWidget;
+class Attitude3DWidget;
 
 QT_BEGIN_NAMESPACE
 namespace Ui {
@@ -70,6 +71,8 @@ private:
     VideoController *m_videoController = nullptr;
     QVideoWidget *m_videoWidget = nullptr;
     QPointer<F_select_video> m_selectVideo;  ///< окно выбора видеопотока (может быть nullptr)
+
+    Attitude3DWidget *m_attitudeWidget = nullptr;  ///< 3D-модель ориентации
 
     QThread *m_telemetryThread = nullptr;
     TelemetryReceiver *m_telemetryReceiver = nullptr;
