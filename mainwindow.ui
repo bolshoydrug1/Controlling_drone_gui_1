@@ -118,7 +118,7 @@
         </layout>
        </item>
        <item row="1" column="0">
-        <widget class="QGroupBox" name="groupBox_7">
+        <widget class="QGroupBox" name="gb_3d_model">
          <property name="minimumSize">
           <size>
            <width>0</width>
@@ -133,7 +133,7 @@
        <item row="2" column="0">
         <widget class="QPushButton" name="pb_settings">
          <property name="text">
-          <string>PushButton</string>
+          <string>Настройки</string>
          </property>
         </widget>
        </item>
